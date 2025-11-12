@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Jollyle — Christmas Word Guess</title>
+<style>
+  :root{
+    --bg:#0b1220;
+    --card:#081222;
+    --accent:#d62828;
+    --accent2:#2a9d8f;
+    --tile:#1b2430;
+    --text:#e6eef6;
+    --correct:#4caf50;
+    --present:#f4c430;
+    --absent:#3b3f45;
+    --glass: rgba(255,255,255,0.04);
+  }
+  html,body{height:100%;margin:0;background:
+    radial-gradient(circle at 10% 10%, rgba(255,255,255,0.03), transparent 10%),
+    radial-gradient(circle at 90% 90%, rgba(255,255,255,0.02), transparent 10%),
+    linear-gradient(180deg,#071428 0%, #081226 50%, #08111a 100%);
+    color:var(--text); font-family: Inter, system-ui, -apple-system, "Helvetica Neue", Arial;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{
+    max-width:720px; margin:32px auto; padding:28px; background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+    border-radius:14px; box-shadow: 0 8px 30px rgba(0,0,0,0.6); position:relative; overflow:hidden;
+    border:1px solid rgba(255,255,255,0.03);
+  }
+  header{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;}
+  .logo{display:flex;gap:10px;align-items:center;}
+  .logo .title{font-weight:700;font-size:20px;letter-spacing:0.6px;}
+  .logo .sub{font-size:12px;color:rgba(255,255,255,0.6);}
+  .snow{position:absolute;left:-10%;top:-10%;width:130%;height:130%;pointer-events:none;background-image:
+    radial-gradient(circle, rgba(255,255,255,0.06) 1px, transparent 1px);
+    background-size: 30px 30px; opacity:0.6; mix-blend-mode: screen;
+    animation: drift 20s linear infinite;
+  }
+  @keyframes drift{ from {transform: translateY(-10px);} to {transform: translateY(10px);} }
+  .instructions{font-size:14px;color:rgba(255,255,255,0.7);margin-bottom:14px;}
+  .game{display:flex;gap:28px;align-items:flex-start;}
+  /* Grid */
+  .grid{
+    display:grid;
+    grid-template-rows: repeat(4, 64px);
+    gap:10px;
+    user-select:none;
+  }
+  .row{display:grid;grid-template-columns: repeat(5,64px);gap:10px;}
+  .tile{
+    width:64px;height:64px;border-radius:8px;background:var(--tile);display:flex;align-items:center;justify-content:center;
+    font-weight:700;font-size:24px;color:var(--text);text-transform:uppercase;box-shadow: inset 0 -3px 0 rgba(0,0,0,0.2);
+    transition: transform .1s ease, background .2s ease, box-shadow .2s;
+  }
+  .tile.filled{transform:translateY(-3px);}
+  .tile.shake{animation: shake .35s;}
+  @keyframes shake{ 10%,90%{transform:translateX(-1px)} 20%,80%{transform:translateX(2px)} 30%,50%,70%{transform:translateX(-4px)} 40%,60%{transform:translateX(4px)} }
+  .tile.flip{animation: flip .55s ease forwards;}
+  @keyframes flip{
+    0%{transform:rotateX(0);background:var(--tile)}
+    50%{transform:rotateX(90deg);background:var(--tile)}
+    100%{transform:rotateX(0);background:var(--tile)}
+  }
+  .status{margin-left:12px;max-width:260px;font-size:13px;}
+  .kbd{margin-top:18px;display:flex;flex-direction:column;gap:8px}
+  .rowK{display:flex;gap:6px;justify-content:center}
+  button.key{
+    border:0;padding:10px 12px;border-radius:6px;background:var(--glass);color:var(--text);font-weight:700;
+    cursor:pointer;user-select:none;min-width:40px;text-transform:uppercase;
+  }
+  button.key.wide{min-width:68px;}
+  .footer{display:flex;justify-content:space-between;align-items:center;margin-top:18px;color:rgba(255,255,255,0.6);font-size:13px;}
+  .btn{background:linear-gradient(180deg,var(--accent),#8b0000);border:0;padding:8px 12px;border-radius:8px;color:white;font-weight:700;cursor:pointer}
+  /* color states */
+  .tile.correct{background:var(--correct);color:white;box-shadow:0 4px 0 rgba(0,0,0,0.25);}
+  .tile.present{background:var(--present);color:#111;box-shadow:0 4px 0 rgba(0,0,0,0.25);}
+  .tile.absent{background:var(--absent);color:#aaa;box-shadow:0 4px 0 rgba(0,0,0,0.25);}
+  button.key.correct{background:var(--correct);color:#072013;}
+  button.key.present{background:var(--present);color:#331f00;}
+  button.key.absent{background:var(--absent);color:#9aa0a6;}
+  .message{margin-top:10px;font-weight:700}
+  /* festive accents */
+  .holly{font-size:22px;margin-right:6px}
+  .candy{font-size:18px}
+  /* responsive */
+  @media (max-width:640px){
+    .row,.tile{width:52px;height:52px}
+    .grid{gap:8px}
+    .wrap{padding:18px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap" role="application" aria-label="Christmas Word Guess Game">
+  <div class="snow" aria-hidden="true"></div>
+  <header>
+    <div class="logo">
+      <div class="holly">🎄</div>
+      <div>
+        <div class="title">Jollyle</div>
+        <div class="sub">Christmas edition — guess the 5-letter word in 4 tries</div>
+      </div>
+    </div>
+    <div>
+      <button class="btn" id="restartBtn" aria-label="Restart game">Restart</button>
+    </div>
+  </header>
+
+  <div class="instructions">Hint: It's festive, five letters. You have <strong>4</strong> guesses. Type on your keyboard or use the on-screen keys. <span class="candy">❄️</span></div>
+
+  <main class="game" aria-live="polite">
+    <div class="grid" id="grid" aria-hidden="false">
+      <!-- 4 rows x 5 tiles -->
+      <div class="row" data-row="0">
+        <div class="tile" data-row="0" data-col="0"></div>
+        <div class="tile" data-row="0" data-col="1"></div>
+        <div class="tile" data-row="0" data-col="2"></div>
+        <div class="tile" data-row="0" data-col="3"></div>
+        <div class="tile" data-row="0" data-col="4"></div>
+      </div>
+      <div class="row" data-row="1">
+        <div class="tile" data-row="1" data-col="0"></div>
+        <div class="tile" data-row="1" data-col="1"></div>
+        <div class="tile" data-row="1" data-col="2"></div>
+        <div class="tile" data-row="1" data-col="3"></div>
+        <div class="tile" data-row="1" data-col="4"></div>
+      </div>
+      <div class="row" data-row="2">
+        <div class="tile" data-row="2" data-col="0"></div>
+        <div class="tile" data-row="2" data-col="1"></div>
+        <div class="tile" data-row="2" data-col="2"></div>
+        <div class="tile" data-row="2" data-col="3"></div>
+        <div class="tile" data-row="2" data-col="4"></div>
+      </div>
+      <div class="row" data-row="3">
+        <div class="tile" data-row="3" data-col="0"></div>
+        <div class="tile" data-row="3" data-col="1"></div>
+        <div class="tile" data-row="3" data-col="2"></div>
+        <div class="tile" data-row="3" data-col="3"></div>
+        <div class="tile" data-row="3" data-col="4"></div>
+      </div>
+    </div>
+
+    <div class="status" id="status">
+      <div style="font-weight:800;margin-bottom:8px;">Status</div>
+      <div id="message" class="message">Good luck — be jolly! 🎁</div>
+      <div style="font-size:13px;margin-top:10px;color:rgba(255,255,255,0.6);">Answer is fixed for this build: <em>jolly</em> (you can change it in the code).</div>
+    </div>
+  </main>
+
+  <div class="kbd" id="keyboard" aria-hidden="false">
+    <div class="rowK">
+      "qwertyuiop".split('').forEach
+    </div>
+  </div>
+
+  <div style="margin-top:10px;">
+    <div id="onScreenKeyboard"></div>
+  </div>
+
+  <div class="footer">
+    <div>Made with <span style="color:#ff6b6b">♥</span> — Christmas theme</div>
+    <div style="opacity:0.9">Secret length: 5 • Attempts: 4</div>
+  </div>
+</div>
+
+<script>
+/* --- Configuration --- */
+const ANSWER = 'jolly'; // secret word (lowercase)
+const MAX_ROWS = 4;
+const WORD_LENGTH = 5;
+
+/* --- State --- */
+let currentRow = 0;
+let currentCol = 0;
+let board = Array.from({length: MAX_ROWS}, ()=>Array(WORD_LENGTH).fill(''));
+let isGameOver = false;
+
+/* --- Elements --- */
+const grid = document.getElementById('grid');
+const messageEl = document.getElementById('message');
+const restartBtn = document.getElementById('restartBtn');
+const onScreenKeyboard = document.getElementById('onScreenKeyboard');
+
+/* --- Build on-screen keyboard --- */
+const keysLayout = [
+  ['q','w','e','r','t','y','u','i','o','p'],
+  ['a','s','d','f','g','h','j','k','l'],
+  ['Enter','z','x','c','v','b','n','m','Backspace']
+];
+
+function createKeyboard(){
+  onScreenKeyboard.innerHTML = '';
+  keysLayout.forEach(row => {
+    const rowDiv = document.createElement('div');
+    rowDiv.className = 'rowK';
+    row.forEach(k => {
+      const btn = document.createElement('button');
+      btn.className = 'key';
+      if(k === 'Enter' || k === 'Backspace') btn.classList.add('wide');
+      btn.textContent = (k === 'Backspace') ? '⌫' : (k === 'Enter' ? 'Enter' : k.toUpperCase());
+      btn.dataset.key = k;
+      btn.addEventListener('click', ()=> handleKey(k));
+      rowDiv.appendChild(btn);
+    });
+    onScreenKeyboard.appendChild(rowDiv);
+  });
+}
+createKeyboard();
+
+/* --- Helpers --- */
+function setMessage(text, timeout=2200){
+  messageEl.textContent = text;
+  if(timeout){
+    clearTimeout(setMessage._t);
+    setMessage._t = setTimeout(()=> {
+      if (!isGameOver) messageEl.textContent = 'Good luck — be jolly! 🎁';
+    }, timeout);
+  }
+}
+
+function updateTile(row,col,letter){
+  const tile = grid.querySelector(`.tile[data-row="${row}"][data-col="${col}"]`);
+  if(!tile) return;
+  tile.textContent = letter ? letter.toUpperCase() : '';
+  if(letter) tile.classList.add('filled'); else tile.classList.remove('filled');
+}
+
+/* --- Input handling --- */
+function handleKey(key){
+  if(isGameOver) return;
+  if(key === 'Enter'){
+    submitGuess();
+    return;
+  }
+  if(key === 'Backspace'){
+    deleteLetter();
+    return;
+  }
+  if(typeof key === 'string' && key.length === 1 && key.match(/[a-z]/i)){
+    addLetter(key.toLowerCase());
+  }
+}
+
+function addLetter(letter){
+  if(currentCol >= WORD_LENGTH) return;
+  board[currentRow][currentCol] = letter;
+  updateTile(currentRow,currentCol,letter);
+  currentCol++;
+}
+
+function deleteLetter(){
+  if(currentCol <= 0) return;
+  currentCol--;
+  board[currentRow][currentCol] = '';
+  updateTile(currentRow,currentCol,'');
+}
+
+/* --- Guess submit & evaluation --- */
+function submitGuess(){
+  if(currentCol !== WORD_LENGTH){
+    // shake row
+    const rowEl = grid.querySelector(`.row[data-row="${currentRow}"]`);
+    rowEl.querySelectorAll('.tile').forEach(t => t.classList.add('shake'));
+    setTimeout(()=> rowEl.querySelectorAll('.tile').forEach(t => t.classList.remove('shake')), 450);
+    setMessage('Not enough letters');
+    return;
+  }
+  const guess = board[currentRow].join('').toLowerCase();
+  // Basic dictionary check skipped (developer-specified); accept any 5-letter input.
+  evaluateGuess(guess);
+}
+
+function evaluateGuess(guess){
+  const rowTiles = Array.from(grid.querySelectorAll(`.row[data-row="${currentRow}"] .tile`));
+  // compute letter counts for answer for correct duplicate handling
+  const answerArr = ANSWER.split('');
+  const result = Array(WORD_LENGTH).fill('absent');
+  const answerLetterCount = {};
+  for(const ch of answerArr) answerLetterCount[ch] = (answerLetterCount[ch] || 0) + 1;
+
+  // first pass: correct letters
+  for(let i=0;i<WORD_LENGTH;i++){
+    if(guess[i] === ANSWER[i]){
+      result[i] = 'correct';
+      answerLetterCount[guess[i]]--;
+    }
+  }
+  // second pass: present but wrong position
+  for(let i=0;i<WORD_LENGTH;i++){
+    if(result[i] === 'correct') continue;
+    const ch = guess[i];
+    if(answerLetterCount[ch] > 0){
+      result[i] = 'present';
+      answerLetterCount[ch]--;
+    }
+  }
+
+  // flip animation + set classes and keyboard colors
+  rowTiles.forEach((tile, i) => {
+    setTimeout(()=>{
+      tile.classList.add('flip');
+      tile.classList.remove('filled');
+      // remove previous state classes
+      tile.classList.remove('absent','present','correct');
+      void tile.offsetWidth; // force reflow for animation
+      tile.classList.add(result[i]);
+      tile.textContent = guess[i].toUpperCase();
+      updateKey(guess[i], result[i]);
+    }, i*180);
+  });
+
+  // check for win / lose
+  setTimeout(()=>{
+    if(guess === ANSWER){
+      isGameOver = true;
+      setMessage('You got it! 🎉 Merry Christmas!');
+      confetti(); // small celebratory effect
+      return;
+    }
+    currentRow++;
+    currentCol = 0;
+    if(currentRow >= MAX_ROWS){
+      isGameOver = true;
+      setMessage(`Out of tries — the word was "${ANSWER.toUpperCase()}". ❄️`);
+      revealAnswer(); // mark remaining row tiles if any
+      return;
+    } else {
+      setMessage(`Try ${currentRow + 1} of ${MAX_ROWS}`);
+    }
+  }, WORD_LENGTH * 180 + 250);
+}
+
+/* --- Keyboard color updates --- */
+function updateKey(letter, state){
+  const raw = letter.toLowerCase();
+  const buttons = onScreenKeyboard.querySelectorAll(`button[data-key]`);
+  buttons.forEach(b=>{
+    if(b.dataset.key && b.dataset.key.toLowerCase() === raw){
+      // priority: correct > present > absent
+      if(state === 'correct'){ b.classList.remove('present','absent'); b.classList.add('correct'); }
+      else if(state === 'present' && !b.classList.contains('correct')){ b.classList.remove('absent'); b.classList.add('present'); }
+      else if(state === 'absent' && !b.classList.contains('correct') && !b.classList.contains('present')){ b.classList.add('absent'); }
+    }
+  });
+}
+
+/* --- Utility: reveal answer visually on end (optional) --- */
+function revealAnswer(){
+  // nothing extra for now; message shows the answer
+}
+
+/* --- Small confetti using DOM elements --- */
+function confetti(){
+  const ctn = document.createElement('div');
+  ctn.style.position='fixed'; ctn.style.left=0; ctn.style.top=0; ctn.style.width='100%'; ctn.style.height='100%';
+  ctn.style.pointerEvents='none';
+  for(let i=0;i<36;i++){
+    const p = document.createElement('div');
+    p.textContent = ['🎁','🎄','❄️','✨'][Math.floor(Math.random()*4)];
+    p.style.position='absolute';
+    p.style.left = Math.random()*100 + '%';
+    p.style.top = '-5%';
+    p.style.fontSize = (12 + Math.random()*28) + 'px';
+    p.style.transform = `translateY(0) rotate(${Math.random()*360}deg)`;
+    p.style.opacity = '0.95';
+    const dur = 1800 + Math.random()*1200;
+    p.animate([{transform:'translateY(0) rotate(0deg)', opacity:1},{transform:`translateY(${80+Math.random()*60}vh) rotate(${360+Math.random()*360}deg)`, opacity:0}], {duration:dur, easing:'cubic-bezier(.2,.6,.2,1)'});
+    ctn.appendChild(p);
+  }
+  document.body.appendChild(ctn);
+  setTimeout(()=> ctn.remove(),3400);
+}
+
+/* --- Keyboard events --- */
+document.addEventListener('keydown', (e)=>{
+  if(isGameOver) return;
+  if(e.key === 'Enter') handleKey('Enter');
+  else if(e.key === 'Backspace') handleKey('Backspace');
+  else if(e.key.length === 1 && e.key.match(/[a-z]/i)) handleKey(e.key.toLowerCase());
+});
+
+/* --- Restart --- */
+function restart(){
+  currentRow = 0; currentCol = 0; isGameOver = false;
+  board = Array.from({length: MAX_ROWS}, ()=>Array(WORD_LENGTH).fill(''));
+  // clear tiles
+  document.querySelectorAll('.tile').forEach(t => {
+    t.className = 'tile';
+    t.textContent = '';
+  });
+  // clear keyboard states
+  document.querySelectorAll('.key').forEach(k => k.classList.remove('correct','present','absent'));
+  setMessage('Game restarted — be jolly!');
+}
+restartBtn.addEventListener('click', restart);
+
+/* --- Init fill placeholder / accessibility --- */
+setMessage('Good luck — be jolly! 🎁');
+</script>
+</body>
+</html>
